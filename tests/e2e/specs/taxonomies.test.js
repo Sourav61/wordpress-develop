@@ -63,6 +63,45 @@ for ( const { taxonomy, endpoint, label } of [
 			} );
 		}
 
+		test( 'keeps the Description column header on one line at medium widths', async ( {
+			admin,
+			page,
+		} ) => {
+			// The terms table sits beside the add form, so it is narrow at this width.
+			await page.setViewportSize( { width: 1000, height: 800 } );
+			await admin.visitAdminPage(
+				'/edit-tags.php',
+				`taxonomy=${ taxonomy }`
+			);
+
+			const header = page.locator(
+				'.wp-list-table thead th#description'
+			);
+			await expect( header ).toBeVisible();
+
+			// Count the lines the "Description" label wraps onto.
+			const lineCount = await header.evaluate( ( th ) => {
+				const walker = th.ownerDocument.createTreeWalker(
+					th,
+					NodeFilter.SHOW_TEXT
+				);
+				let node;
+				while ( ( node = walker.nextNode() ) ) {
+					if ( node.textContent.trim() === 'Description' ) {
+						const range = th.ownerDocument.createRange();
+						range.selectNodeContents( node );
+						return new Set(
+							Array.from( range.getClientRects(), ( rect ) =>
+								Math.round( rect.top )
+							)
+						).size;
+					}
+				}
+				return 0;
+			} );
+			expect( lineCount ).toBe( 1 );
+		} );
+
 		test( 'adds a term', async ( { admin, page } ) => {
 			const name = `${ prefix }-new`;
 			const slug = `${ name }-slug`;
