@@ -323,6 +323,75 @@ class Tests_REST_WpRestMenusController extends WP_Test_REST_Controller_Testcase 
 	}
 
 	/**
+	 * Tests that reading menus does not fail when the nav_menu_options option has no valid auto_add value.
+	 *
+	 * @ticket 67264
+	 * @covers ::get_menu_auto_add
+	 *
+	 * @dataProvider data_invalid_nav_menu_options
+	 *
+	 * @param mixed $nav_menu_options Value of the nav_menu_options option.
+	 */
+	public function test_get_items_with_invalid_nav_menu_options( $nav_menu_options ) {
+		wp_set_current_user( self::$admin_id );
+		update_option( 'nav_menu_options', $nav_menu_options );
+
+		$request  = new WP_REST_Request( 'GET', '/wp/v2/menus' );
+		$response = rest_get_server()->dispatch( $request );
+
+		$this->assertSame( 200, $response->get_status() );
+		$data = $response->get_data();
+		$this->assertNotEmpty( $data );
+		foreach ( $data as $menu ) {
+			$this->assertFalse( $menu['auto_add'] );
+		}
+	}
+
+	/**
+	 * Tests that updating auto_add works when the nav_menu_options option has no valid auto_add value.
+	 *
+	 * @ticket 67264
+	 * @covers ::update_item
+	 * @covers ::handle_auto_add
+	 * @covers ::get_menu_auto_add
+	 *
+	 * @dataProvider data_invalid_nav_menu_options
+	 *
+	 * @param mixed $nav_menu_options Value of the nav_menu_options option.
+	 */
+	public function test_update_item_auto_add_with_invalid_nav_menu_options( $nav_menu_options ) {
+		wp_set_current_user( self::$admin_id );
+		update_option( 'nav_menu_options', $nav_menu_options );
+
+		$request = new WP_REST_Request( 'POST', '/wp/v2/menus/' . $this->menu_id );
+		$request->set_param( 'auto_add', true );
+		$response = rest_get_server()->dispatch( $request );
+
+		$this->assertSame( 200, $response->get_status() );
+		$data = $response->get_data();
+		$this->assertTrue( $data['auto_add'] );
+
+		$nav_menu_option = get_option( 'nav_menu_options' );
+		$this->assertSame( array( $this->menu_id ), $nav_menu_option['auto_add'] );
+	}
+
+	/**
+	 * Data provider.
+	 *
+	 * @return array[]
+	 */
+	public function data_invalid_nav_menu_options() {
+		return array(
+			'empty array'           => array( array() ),
+			'empty string'          => array( '' ),
+			'missing auto_add key'  => array( array( 'foo' => 'bar' ) ),
+			'null auto_add'         => array( array( 'auto_add' => null ) ),
+			'empty string auto_add' => array( array( 'auto_add' => '' ) ),
+			'non-array auto_add'    => array( array( 'auto_add' => 1 ) ),
+		);
+	}
+
+	/**
 	 * @ticket 40878
 	 * @covers ::delete_item
 	 */
