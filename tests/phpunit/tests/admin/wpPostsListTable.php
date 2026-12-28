@@ -252,6 +252,41 @@ class Tests_Admin_wpPostsListTable extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Tests that a child page of an untitled parent shows "(no title)" as the parent's name.
+	 *
+	 * @ticket 67263
+	 *
+	 * @covers WP_Posts_List_Table::column_title
+	 */
+	public function test_child_page_of_untitled_parent_shows_no_title_placeholder() {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+
+		$parent = self::factory()->post->create_and_get(
+			array(
+				'post_type'  => 'page',
+				'post_title' => '',
+			)
+		);
+		$child  = self::factory()->post->create_and_get(
+			array(
+				'post_type'   => 'page',
+				'post_title'  => 'Child of untitled page',
+				'post_parent' => $parent->ID,
+			)
+		);
+
+		// Only the child row is listed, as in search results, so the parent name is appended to its title.
+		$output = $this->get_hierarchical_page_list_output( array( $child ) );
+
+		$this->assertStringContainsString( ' | Parent Page: (no title)', $output, 'The parent page name should fall back to "(no title)".' );
+		$this->assertStringContainsString(
+			sprintf( '<span id="post-hierarchy-%d" class="hidden">Child of (no title)</span>', $child->ID ),
+			$output,
+			'The hierarchy description should fall back to "(no title)".'
+		);
+	}
+
+	/**
 	 * Helper function to test the output of a page which uses `WP_Posts_List_Table`.
 	 *
 	 * @param array $args         Query args for the list of pages.
