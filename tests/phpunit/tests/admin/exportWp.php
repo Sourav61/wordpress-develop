@@ -517,4 +517,27 @@ class Tests_Admin_ExportWp extends WP_UnitTestCase {
 
 		$this->assertFalse( $found_post, 'Posts of excluded post types should not be included in export' );
 	}
+
+	/**
+	 * Tests that a comment author URL containing an ampersand produces well-formed XML.
+	 *
+	 * @ticket 67278
+	 */
+	public function test_export_comment_author_url_with_ampersand_is_valid_xml() {
+		$post_id = self::factory()->post->create( array( 'post_title' => 'Test Post' ) );
+		self::factory()->comment->create(
+			array(
+				'comment_post_ID'    => $post_id,
+				'comment_author_url' => 'https://example.com/?a=1&b=2',
+			)
+		);
+
+		$xml = $this->get_the_export( array() );
+
+		$this->assertNotFalse( $xml, 'Export should be well-formed XML when a comment author URL contains an ampersand.' );
+
+		$author_urls = $xml->xpath( '//wp:comment/wp:comment_author_url' );
+		$this->assertCount( 1, $author_urls, 'Export should contain one comment author URL.' );
+		$this->assertSame( 'https://example.com/?a=1&b=2', (string) $author_urls[0], 'The comment author URL should be exported unchanged.' );
+	}
 }
