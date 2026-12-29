@@ -32,6 +32,12 @@ window.wp = window.wp || {};
 	// identifies the item even after HEIC conversion swaps its file.
 	const entries = new Map();
 
+	// Delete requests by attachment ID, so mediaDelete() deletes each
+	// attachment once even when both the store and an upload's own error
+	// handling ask for it.
+	/** @type {Map<number, Promise<unknown>>} */
+	const deleteRequests = new Map();
+
 	// Files handed back to classic plupload after the pipeline gave up on
 	// them, so the interceptors let plupload's own handler take them.
 	const classicFiles = new WeakSet();
@@ -150,14 +156,23 @@ window.wp = window.wp || {};
 	 * metadata, visible in the Media Library after the next page load. The
 	 * block editor passes the same setting.
 	 *
+	 * The store and a failed upload's own cleanup can both ask for the same
+	 * attachment to be deleted, so each attachment is deleted only once and
+	 * later calls share the first request.
+	 *
 	 * @param {number} id The attachment ID to delete.
 	 * @return {Promise<unknown>} Resolves once the attachment is deleted.
 	 */
 	function mediaDelete( id ) {
-		return wp.apiFetch( {
-			path: '/wp/v2/media/' + id + '?force=true',
-			method: 'DELETE',
-		} );
+		let request = deleteRequests.get( id );
+		if ( ! request ) {
+			request = wp.apiFetch( {
+				path: '/wp/v2/media/' + id + '?force=true',
+				method: 'DELETE',
+			} );
+			deleteRequests.set( id, request );
+		}
+		return request;
 	}
 
 	/**
@@ -656,7 +671,8 @@ window.wp = window.wp || {};
 				// The original already reached the server (finalize failed,
 				// say), so delete it: otherwise a retry leaves a duplicate
 				// next to an attachment whose metadata was never finalized.
-				// The store only deletes it itself when every sub-size failed.
+				// The store already deleted it, through mediaDelete(), when
+				// every sub-size failed; mediaDelete() then sends nothing new.
 				if ( entry.attachmentId ) {
 					mediaDelete( entry.attachmentId ).catch( function () {} );
 				}

@@ -469,6 +469,54 @@ test.describe( 'Add New Media File client-side uploads', () => {
 		await expect( error ).toBeVisible( { timeout: 60_000 } );
 		await expect( error ).toContainText( 'test-image.jpg' );
 	} );
+	test( 'deletes the attachment once when every sub-size fails', async ( {
+		page,
+		admin,
+		attachments,
+	} ) => {
+		await admin.visitAdminPage( 'media-new.php' );
+
+		await expectCrossOriginIsolated( page );
+
+		// Fail every sideload, so the store deletes the original itself.
+		await page.route(
+			( url ) => decodeURIComponent( url.href ).includes( '/sideload' ),
+			( route ) =>
+				route.fulfill( {
+					status: 500,
+					contentType: 'application/json',
+					body: JSON.stringify( SIMULATED_ERROR ),
+				} )
+		);
+
+		const deletes = [];
+		page.on( 'request', ( request ) => {
+			if (
+				request.method() === 'DELETE' ||
+				/(^|[?&])_method=DELETE/i.test( request.url() )
+			) {
+				deletes.push( decodeURIComponent( request.url() ) );
+			}
+		} );
+
+		trackUploads( page, attachments );
+		const fileInput = page.locator( FILE_INPUT_SELECTOR ).first();
+		await expect( fileInput ).toBeAttached( { timeout: 30_000 } );
+		await fileInput.setInputFiles( TEST_IMAGE_PATH );
+
+		await expect(
+			page.locator( '#media-items' ).getByText( 'test-image.jpg' )
+		).toBeVisible( { timeout: 60_000 } );
+		await expect
+			.poll( () => deletes.length, { timeout: 60_000 } )
+			.toBeGreaterThan( 0 );
+		// Give a second delete time to be sent, if one were coming.
+		await page.waitForTimeout( 2_000 );
+
+		expect( deletes ).toHaveLength( 1 );
+		expect( deletes[ 0 ] ).toMatch( /\/wp\/v2\/media\/\d+/ );
+	} );
+
 	test( 'uploads unattached when post_id is not a valid post', async ( {
 		page,
 		admin,
