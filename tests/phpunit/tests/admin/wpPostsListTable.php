@@ -252,6 +252,35 @@ class Tests_Admin_wpPostsListTable extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Tests that the pending comments badge is shown for hierarchical post types.
+	 *
+	 * @ticket 67281
+	 *
+	 * @covers WP_Posts_List_Table::display_rows
+	 * @covers WP_Posts_List_Table::column_comments
+	 */
+	public function test_hierarchical_page_rows_show_pending_comments_count() {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+
+		self::factory()->comment->create_post_comments(
+			self::$top[1]->ID,
+			2,
+			array( 'comment_approved' => '0' )
+		);
+
+		$output = $this->get_hierarchical_page_list_output(
+			array(
+				self::$top[1],
+			)
+		);
+
+		$this->assertStringContainsString(
+			'<span class="comment-count-pending" aria-hidden="true">2</span>',
+			$output
+		);
+	}
+
+	/**
 	 * Helper function to test the output of a page which uses `WP_Posts_List_Table`.
 	 *
 	 * @param array $args         Query args for the list of pages.
