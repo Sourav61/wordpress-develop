@@ -93,4 +93,91 @@ class Tests_XMLRPC_wp_editComment extends WP_XMLRPC_UnitTestCase {
 
 		$this->assertSame( 'trash', get_comment( $comment_id )->comment_approved );
 	}
+
+	/**
+	 * @ticket 67275
+	 *
+	 * @dataProvider data_invalid_dates
+	 *
+	 * @param string $date Invalid ISO 8601 date.
+	 */
+	public function test_edit_comment_with_invalid_date_returns_error( $date ) {
+		$this->make_user_by_role( 'administrator' );
+		$post_id    = self::factory()->post->create();
+		$comment_id = self::factory()->comment->create(
+			array(
+				'comment_post_ID'  => $post_id,
+				'comment_content'  => 'Original content',
+				'comment_date'     => '2020-01-02 03:04:05',
+				'comment_date_gmt' => '2020-01-02 03:04:05',
+			)
+		);
+
+		$result = $this->myxmlrpcserver->wp_editComment(
+			array(
+				1,
+				'administrator',
+				'administrator',
+				$comment_id,
+				array(
+					'content'          => 'Updated content',
+					'date_created_gmt' => new IXR_Date( $date ),
+				),
+			)
+		);
+
+		$this->assertIXRError( $result );
+		$this->assertSame( 400, $result->code );
+		$this->assertSame( __( 'Invalid date.' ), $result->message );
+
+		$comment = get_comment( $comment_id );
+		$this->assertSame( 'Original content', $comment->comment_content, 'The comment should not be updated.' );
+		$this->assertSame( '2020-01-02 03:04:05', $comment->comment_date, 'The comment date should not change.' );
+		$this->assertSame( '2020-01-02 03:04:05', $comment->comment_date_gmt, 'The comment GMT date should not change.' );
+	}
+
+	/**
+	 * Data provider.
+	 *
+	 * @return array[]
+	 */
+	public function data_invalid_dates() {
+		return array(
+			'unparsable date' => array( '20261345T99:99:99' ),
+			'zero date'       => array( '00000000T00:00:00Z' ),
+		);
+	}
+
+	/**
+	 * @ticket 67275
+	 */
+	public function test_edit_comment_with_valid_date() {
+		$this->make_user_by_role( 'administrator' );
+		$post_id    = self::factory()->post->create();
+		$comment_id = self::factory()->comment->create(
+			array(
+				'comment_post_ID'  => $post_id,
+				'comment_date'     => '2020-01-02 03:04:05',
+				'comment_date_gmt' => '2020-01-02 03:04:05',
+			)
+		);
+
+		$result = $this->myxmlrpcserver->wp_editComment(
+			array(
+				1,
+				'administrator',
+				'administrator',
+				$comment_id,
+				array(
+					'date_created_gmt' => new IXR_Date( '20210304T05:06:07Z' ),
+				),
+			)
+		);
+
+		$this->assertNotIXRError( $result );
+
+		$comment = get_comment( $comment_id );
+		$this->assertSame( '2021-03-04 05:06:07', $comment->comment_date );
+		$this->assertSame( '2021-03-04 05:06:07', $comment->comment_date_gmt );
+	}
 }

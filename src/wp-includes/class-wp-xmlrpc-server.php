@@ -1601,6 +1601,11 @@ class wp_xmlrpc_server extends IXR_Server {
 			$post_data['post_date']     = iso8601_to_datetime( $date_created );
 			$post_data['post_date_gmt'] = iso8601_to_datetime( $date_created, 'gmt' );
 
+			// Do not silently replace the date of an existing post with the current time.
+			if ( $update && ( false === $post_data['post_date'] || false === $post_data['post_date_gmt'] ) ) {
+				return new IXR_Error( 400, __( 'Invalid date.' ) );
+			}
+
 			// Flag the post date to be edited.
 			$post_data['edit_date'] = true;
 		}
@@ -3953,9 +3958,15 @@ class wp_xmlrpc_server extends IXR_Server {
 		if ( ! empty( $content_struct['date_created_gmt'] ) ) {
 			// We know this is supposed to be GMT, so we're going to slap that Z on there by force.
 			$date_created = rtrim( $content_struct['date_created_gmt']->getIso(), 'Z' ) . 'Z';
+			$date_gmt     = iso8601_to_datetime( $date_created, 'gmt' );
 
-			$comment['comment_date']     = get_date_from_gmt( $date_created );
-			$comment['comment_date_gmt'] = iso8601_to_datetime( $date_created, 'gmt' );
+			// Reject dates that cannot be parsed, as well as the zero date.
+			if ( false === $date_gmt || (int) substr( $date_gmt, 0, 4 ) < 1 ) {
+				return new IXR_Error( 400, __( 'Invalid date.' ) );
+			}
+
+			$comment['comment_date']     = get_date_from_gmt( $date_gmt );
+			$comment['comment_date_gmt'] = $date_gmt;
 		}
 
 		if ( isset( $content_struct['content'] ) ) {
@@ -6127,6 +6138,11 @@ class wp_xmlrpc_server extends IXR_Server {
 		if ( ! empty( $date_created ) ) {
 			$post_date     = iso8601_to_datetime( $date_created );
 			$post_date_gmt = iso8601_to_datetime( $date_created, 'gmt' );
+
+			// Do not silently replace the date of an existing post with the current time.
+			if ( false === $post_date || false === $post_date_gmt ) {
+				return new IXR_Error( 400, __( 'Invalid date.' ) );
+			}
 
 			// Flag the post date to be edited.
 			$edit_date = true;

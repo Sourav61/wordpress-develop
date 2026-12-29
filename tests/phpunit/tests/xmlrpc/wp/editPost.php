@@ -528,4 +528,50 @@ class Tests_XMLRPC_wp_editPost extends WP_XMLRPC_UnitTestCase {
 		$after = get_post( $post_id );
 		$this->assertSame( '0000-00-00 00:00:00', $after->post_date_gmt );
 	}
+
+	/**
+	 * @ticket 67275
+	 *
+	 * @dataProvider data_date_fields
+	 *
+	 * @param string $field Name of the date field.
+	 */
+	public function test_edit_post_with_invalid_date_returns_error( $field ) {
+		$editor_id = $this->make_user_by_role( 'editor' );
+		$post_id   = self::factory()->post->create(
+			array(
+				'post_author'   => $editor_id,
+				'post_title'    => 'Original title',
+				'post_date'     => '2020-01-02 03:04:05',
+				'post_date_gmt' => '2020-01-02 03:04:05',
+			)
+		);
+
+		$content_struct = array(
+			'post_title' => 'Updated title',
+			$field       => new IXR_Date( '20261345T99:99:99' ),
+		);
+
+		$result = $this->myxmlrpcserver->wp_editPost( array( 1, 'editor', 'editor', $post_id, $content_struct ) );
+		$this->assertIXRError( $result );
+		$this->assertSame( 400, $result->code );
+		$this->assertSame( __( 'Invalid date.' ), $result->message );
+
+		$post = get_post( $post_id );
+		$this->assertSame( 'Original title', $post->post_title, 'The post should not be updated.' );
+		$this->assertSame( '2020-01-02 03:04:05', $post->post_date, 'The post date should not change.' );
+		$this->assertSame( '2020-01-02 03:04:05', $post->post_date_gmt, 'The post GMT date should not change.' );
+	}
+
+	/**
+	 * Data provider.
+	 *
+	 * @return array[]
+	 */
+	public function data_date_fields() {
+		return array(
+			'post_date'     => array( 'post_date' ),
+			'post_date_gmt' => array( 'post_date_gmt' ),
+		);
+	}
 }
