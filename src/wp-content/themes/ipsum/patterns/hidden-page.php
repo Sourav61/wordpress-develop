@@ -4,7 +4,7 @@
  * Slug: ipsum/hidden-page
  * Template Types: page
  * Inserter: no
- * Description: The Pages template. It has the theme header, the featured image, title and content, the theme footer, and the search bar pinned to the bottom.
+ * Description: The Pages template. It has the theme header, the featured image, title, content and comments, the theme footer, and the search bar pinned to the bottom.
  *
  * @package Ipsum
  * @since Ipsum 1.0
@@ -22,7 +22,9 @@
 <div class="wp-block-group alignfull"><!-- wp:post-title {"level":1,"fontSize":"xx-large"} /--></div>
 <!-- /wp:group -->
 
-<!-- wp:post-content {"align":"full","layout":{"type":"constrained"}} /--></main>
+<!-- wp:post-content {"align":"full","layout":{"type":"constrained"}} /-->
+
+<!-- wp:pattern {"slug":"ipsum/hidden-comments"} /--></main>
 <!-- /wp:group -->
 
 <!-- wp:template-part {"slug":"footer"} /-->
