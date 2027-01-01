@@ -634,6 +634,19 @@ class WP_Ability {
 			);
 		}
 
+		/*
+		 * Object sanitization returns an array, so an empty object becomes an empty array.
+		 * When the schema also accepts arrays, that empty array would then be validated as
+		 * an array (for example against `minItems`). Keep the empty object instead.
+		 */
+		if (
+			array() === $sanitized
+			&& is_object( $input )
+			&& in_array( 'array', (array) ( $schema['type'] ?? array() ), true )
+		) {
+			return new stdClass();
+		}
+
 		return $sanitized;
 	}
 

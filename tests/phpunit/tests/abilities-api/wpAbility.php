@@ -2681,6 +2681,48 @@ class Tests_Abilities_API_WpAbility extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Tests that an empty object keeps its type through input preparation for array or object schemas.
+	 *
+	 * @ticket 67294
+	 */
+	public function test_empty_object_input_is_not_validated_as_array(): void {
+		$args                     = self::$test_ability_properties;
+		$args['input_schema']     = array(
+			'type'     => array( 'array', 'object' ),
+			'minItems' => 1,
+		);
+		$args['execute_callback'] = static function ( $input ) {
+			return $input;
+		};
+		$ability                  = new WP_Ability( self::$test_ability_name, $args );
+
+		$empty_object = json_decode( '{}' );
+		$this->assertTrue( $ability->validate_input( $empty_object ), 'An empty object should pass validation.' );
+		$this->assertEquals( new stdClass(), $ability->prepare_input( $empty_object ), 'Preparation should keep the empty object.' );
+		$this->assertEquals( new stdClass(), $ability->execute( $empty_object ), 'The callback should receive an empty object.' );
+
+		$result = $ability->execute( json_decode( '[]' ) );
+		$this->assertWPError( $result, 'An empty list should still fail minItems.' );
+		$this->assertSame( 'ability_invalid_input', $result->get_error_code() );
+
+		$this->assertSame( array( 'red' ), $ability->execute( json_decode( '["red"]' ) ) );
+		$this->assertSame( array( 'id' => 2 ), $ability->execute( json_decode( '{"id":2}' ) ) );
+	}
+
+	/**
+	 * Tests that an empty object input is still sanitized to an array for object-only schemas.
+	 *
+	 * @ticket 67294
+	 */
+	public function test_empty_object_input_is_sanitized_to_array_for_object_schema(): void {
+		$args                 = self::$test_ability_properties;
+		$args['input_schema'] = array( 'type' => 'object' );
+		$ability              = new WP_Ability( self::$test_ability_name, $args );
+
+		$this->assertSame( array(), $ability->prepare_input( new stdClass() ) );
+	}
+
+	/**
 	 * Returns the test ability properties with required capabilities and no permission callback.
 	 *
 	 * @param string[] $capabilities The required capabilities.
